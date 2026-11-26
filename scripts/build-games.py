@@ -146,7 +146,13 @@ def resolve(slug):
 
 # Misspelled place names in the source data.
 TYPOS = {'Vermillion City': 'Vermilion City', 'Fuschia City': 'Fuchsia City', 'Viridan Forest': 'Viridian Forest', 'Routes 219': 'Route 219',
-         'Five Isalnd': 'Five Island', 'Six Isalnd': 'Six Island', 'Seven Isalnd': 'Seven Island'}
+         'Five Isalnd': 'Five Island', 'Six Isalnd': 'Six Island', 'Seven Isalnd': 'Seven Island',
+         'Iccirus City': 'Icirrus City', 'Iccirus Gym': 'Icirrus Gym', 'Driftveil Drawbidge': 'Driftveil Drawbridge',
+         'Tower of Mystery': 'Tower of Mastery'}
+
+# Places the source lists in the wrong part of the game: {routes file: [(line to move, line to put it after)]}.
+# Black/White: Route 16 and Lostlorn Forest open up right after Nimbasa City, not after the league.
+MOVE_LINES = {'bl': [('Route 16', '--Nimbasa Gym'), ('Lostlorn Forest', 'Route 16')]}
 
 # Places the route data lacks, filled from PokeAPI's per-version encounter tables (scripts/pokeapi-locations.py).
 # Each game lists its PokeAPI `sources` (region id, versions) and either:
@@ -295,9 +301,18 @@ def supplement(game, locations):
 
 
 
+def move_lines(path, lines):
+    for name, anchor in MOVE_LINES.get(os.path.basename(path)[:-4], []):
+        i = next(i for i, l in enumerate(lines) if l.split('|')[0].strip() == name)
+        line = lines.pop(i)
+        j = next(j for j, l in enumerate(lines) if l.split('|')[0].strip() == anchor)
+        lines.insert(j + 1, line)
+    return lines
+
+
 def parse_routes(path):
     locations, bosses = [], []
-    for raw in open(path, encoding='utf-8'):
+    for raw in move_lines(path, open(path, encoding='utf-8').read().splitlines()):
         line = raw.strip()
         if not line or line.startswith('#'):
             continue
@@ -305,7 +320,7 @@ def parse_routes(path):
             parts = line[2:].split('|')
             if len(parts) < 3:
                 continue
-            bosses.append({'id': parts[1].strip(), 'loc': parts[0].strip(), 'type': (parts[2].strip() or 'mini-boss').replace('mini-bos', 'mini-boss').replace('mini-bosss', 'mini-boss'),
+            bosses.append({'id': parts[1].strip(), 'loc': TYPOS.get(parts[0].strip(), parts[0].strip()), 'type': (parts[2].strip() or 'mini-boss').replace('mini-bos', 'mini-boss').replace('mini-bosss', 'mini-boss'),
                            'after': len(locations)})
             continue
         name, _, mons = line.partition('|')

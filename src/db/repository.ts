@@ -36,7 +36,7 @@ export async function migrateStarterLocation(encounters: Encounter[], data: Game
   await db.encounters.update(old.id!, { location: home })
 }
 
-const RENAMED_LOCATIONS: Record<string, string> = { 'Routes 219': 'Route 219' }
+const RENAMED_LOCATIONS: Record<string, string> = { 'Routes 219': 'Route 219', 'Iccirus City': 'Icirrus City', 'Driftveil Drawbidge': 'Driftveil Drawbridge', 'Tower of Mystery': 'Tower of Mastery' }
 
 export async function toggleBossDefeated(run: Run, boss: Boss) {
   const defeated = new Set(run.defeatedBosses ?? [])
