@@ -2,7 +2,7 @@
 """Lists a region's PokeAPI locations that have wild encounters in the given game versions.
 
 Used by build-games.py to fill places the route data is missing (e.g. post-game areas).
-Output: JSON [{"n": English name, "e": [species ids], "rod": [species ids found only by fishing]}] on stdout.
+Output: JSON [{"n": English name, "e": [species ids], "rod": [species ids found only by fishing], "m": {species id: [encounter methods]}}] on stdout.
 Usage: python3 scripts/pokeapi-locations.py <region-id> <version> [<version> ...]
 """
 import json
@@ -31,6 +31,7 @@ def url_id(url):
 
 
 region, versions = sys.argv[1], set(sys.argv[2:])
+SPECIAL = ('slot2-', 'radar-on', 'swarm-yes', 'radio-hoenn', 'radio-sinnoh')
 
 
 def location(entry):
@@ -44,10 +45,12 @@ def location(entry):
                 sid = pid if pid < 10000 else url_id(get(f'pokemon/{pid}')['species']['url'])
                 if sid not in species:
                     species.append(sid)
+                # Regular encounters only: not the ones that need a GBA cartridge, the Poké Radar, a swarm or the radio.
                 methods.setdefault(sid, set()).update(
-                    d['method']['name'] for v in enc['version_details'] if v['version']['name'] in versions for d in v['encounter_details'])
+                    d['method']['name'] for v in enc['version_details'] if v['version']['name'] in versions for d in v['encounter_details']
+                    if not any(c['name'].startswith(SPECIAL) for c in d['condition_values']))
     rod = [s for s in species if methods[s] and all(m.endswith('-rod') or m.endswith('-rod-spots') for m in methods[s])]
-    return {'n': name, 'e': species, 'slug': loc['name'], 'rod': rod}
+    return {'n': name, 'e': species, 'slug': loc['name'], 'rod': rod, 'm': {s: sorted(methods[s]) for s in species}}
 
 
 with ThreadPoolExecutor(16) as ex:

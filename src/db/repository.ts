@@ -29,11 +29,22 @@ export function postgameReached(run: Run, data: GameData | null) {
 export const postgameHidden = (run: Run, data: GameData | null): data is GameData =>
   !run.customGame && !!data && !run.showPostgame && !postgameReached(run, data)
 
-/** The species to offer at a place (minus ones only found after the league while that's hidden). */
-export function placeSpecies(run: Run, data: GameData | null, place: string): number[] | undefined {
+/** Gym badges won so far (from the bosses marked as beaten); 99 once the post-game is open. */
+export function runStage(run: Run, data: GameData | null): number {
+  if (!data || !postgameHidden(run, data)) return 99
+  return data.bosses.filter((b) => b.type === 'gym-leader' && run.defeatedBosses?.includes(b.id)).length
+}
+
+/**
+ * The species to offer at a place at the run's current stage, and the ones that come later
+ * (they need a rod, Surf, ... that you don't have yet).
+ */
+export function placeSpecies(run: Run, data: GameData | null, place: string): { now: number[]; later: { s: number; method: string }[] } | undefined {
   const loc = data?.locations.find((l) => l.n === place)
-  if (!loc?.pe || !postgameHidden(run, data)) return loc?.e
-  return loc.e.filter((s) => !loc.pe!.includes(s))
+  if (!loc) return undefined
+  const stage = runStage(run, data)
+  const locked = new Map((loc.g ?? []).filter(([, need]) => need > stage).map(([s, , method]) => [s, method]))
+  return { now: loc.e.filter((s) => !locked.has(s)), later: [...locked].map(([s, method]) => ({ s, method })) }
 }
 
 /** Post-game places hidden for now (nothing logged there yet). */

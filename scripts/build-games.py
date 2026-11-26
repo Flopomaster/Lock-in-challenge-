@@ -256,9 +256,63 @@ def pokeapi_locations(region, versions):
     return json.load(open(cache))
 
 
-# Games whose only fishing rod is given after the league: Black/White's Super Rod (from Looker).
-ROD_AFTER_LEAGUE = {'black-white': (5, ['black', 'white'])}
-norm_place = lambda n: re.sub(r'[^a-z0-9]', '', n.lower())
+# When each way of finding wild Pokémon opens up, as the number of gym badges (PG = after the league), per game.
+# Sources (Serebii / PokéBase / guide sites): where each rod is given and which badge Surf etc. need outside battle.
+# A species is offered at a place once any of its methods there is open; methods not listed are always open.
+PG = 99
+KANTO = {'old-rod': 2, 'good-rod': 4, 'super-rod': 4, 'surf': 5}             # Vermilion / Fuchsia / Route 12; Soul Badge
+JOHTO = {'old-rod': 1, 'good-rod': 3, 'super-rod': PG, 'surf': 4,            # Route 32 / Olivine / Route 12 (Kanto); Fog Badge
+         'headbutt': 2, 'rock-smash': 3}                                     # Ilex Forest tutor; Route 36
+HOENN = {'old-rod': 1, 'good-rod': 3, 'super-rod': 6, 'surf': 5, 'rock-smash': 3, 'seaweed': 7}  # Dewford / Route 118 / Mossdeep; Balance, Dynamo, Mind (Dive)
+SINNOH = {'old-rod': 0, 'good-rod': 2, 'super-rod': PG, 'surf': 5, 'rock-smash': 1, 'honey-tree': 1}  # Jubilife / Hearthome / Fight Area; Relic (Pt: Fen), Coal; Honey: Floaroma
+METHOD_GATES = {
+    'red-blue': ((1, ['red', 'blue']), KANTO), 'yellow': ((1, ['yellow']), KANTO),
+    'firered-leafgreen': ((1, ['firered', 'leafgreen']), {**KANTO, 'rock-smash': 7}),  # Rock Smash: One Island
+    'gold-silver': ((1, ['gold', 'silver']), (2, ['gold', 'silver']), JOHTO),
+    'crystal': ((1, ['crystal']), (2, ['crystal']), JOHTO),
+    'heartgold-soulsilver': ((1, ['heartgold', 'soulsilver']), (2, ['heartgold', 'soulsilver']), JOHTO),
+    'ruby-sapphire': ((3, ['ruby', 'sapphire']), HOENN), 'emerald': ((3, ['emerald']), HOENN),
+    'oras': ((3, ['omega-ruby', 'alpha-sapphire']), HOENN),
+    'diamond-pearl': ((4, ['diamond', 'pearl']), SINNOH), 'platinum': ((4, ['platinum']), SINNOH),
+    'bdsp': ((4, ['diamond', 'pearl']), SINNOH),  # PokeAPI has no BDSP encounters; the remake keeps DP's
+    'black-white': ((5, ['black', 'white']), {'old-rod': PG, 'good-rod': PG, 'super-rod': PG, 'surf': 6}),  # Super Rod: Looker; Surf: Twist Mountain after Skyla
+    'black2-white2': ((5, ['black-2', 'white-2']), {'super-rod': PG, 'surf': 5}),  # Super Rod: Cedric Juniper; Surf: Route 6
+    'x-y': ((6, ['x', 'y']), {'old-rod': 1, 'good-rod': 3, 'super-rod': 5, 'surf': 3, 'rock-smash': 2}),  # Ambrette / Coumarine / Route 16; Rumble Badge
+}
+# PokeAPI method name -> the gate it falls under.
+METHOD_FAMILY = {'super-rod-spots': 'super-rod', 'feebas-tile-fishing': 'old-rod', 'surf-spots': 'surf', 'headbutt-low': 'headbutt', 'headbutt-normal': 'headbutt', 'headbutt-high': 'headbutt'}
+norm_place = lambda n: re.sub(r'^the', '', re.sub(r'[^a-z0-9]', '', n.lower().replace('sea route', 'route')))
+
+
+# Not regular encounters at a place: roaming legendaries, bonus discs, and in-game trades (logged with the trade button).
+NOT_ENCOUNTERS = ('roaming', 'colosseum', 'pokemon-channel', 'npc-trade')
+
+
+def method_gates(game, locations):
+    """Fills in the regular encounters the route data misses (from PokeAPI's tables for the game), then marks species
+    that, at a place, can only be found with something you get later: l['g'] = [[species, badges, method]]."""
+    *sources, gates = METHOD_GATES[game]
+    found = {}
+    for region, versions in sources:
+        for f in pokeapi_locations(region, versions):
+            for k, ms in f.get('m', {}).items():
+                ms = [m for m in ms if not m.startswith(NOT_ENCOUNTERS)]
+                if ms:
+                    found.setdefault(norm_place(f['n']), {})[int(k)] = ms
+    for l in locations:
+        methods = found.get(norm_place(l['n']))
+        if not methods:
+            continue
+        l['e'] += [sid for sid in methods if sid not in l['e']]
+        g = []
+        for sid in l['e']:
+            fams = {METHOD_FAMILY.get(m, m) for m in methods.get(sid, [])}
+            if not fams or any(f not in gates or gates[f] == 0 for f in fams):
+                continue  # not in PokeAPI's list here (gift, static...) or findable from the start
+            best = min(fams, key=lambda f: gates[f])
+            g.append([sid, gates[best], best])
+        if g:
+            l['g'] = g
 
 # Places added at the end of the list (anchor None) are post-game, except these, which the story itself goes through.
 STORY_PLACES = {'Royal Avenue', 'Aether Paradise', 'Sandy Cave', 'Ultra Megalopolis', 'Max Raid Dens'}
@@ -400,12 +454,8 @@ for game, (rfile, lfile) in GAMES.items():
         continue
     locations, route_bosses = parse_routes(rpath)
     supplement(game, locations)
-    if game in ROD_AFTER_LEAGUE:  # fishing-only Pokémon: post-game (the game's only rod comes after the league)
-        rod = {norm_place(f['n']): set(f['rod']) for f in pokeapi_locations(*ROD_AFTER_LEAGUE[game])}
-        for l in locations:
-            pe = [e for e in l['e'] if e in rod.get(norm_place(l['n']), ())]
-            if pe and not l.get('pg'):
-                l['pe'] = pe
+    if game in METHOD_GATES:
+        method_gates(game, locations)
     if sum(1 for l in locations if l.get('pg')) > len(locations) * 0.7:  # league listed up front (Insurgence): no split
         for l in locations + route_bosses:
             l.pop('pg', None)

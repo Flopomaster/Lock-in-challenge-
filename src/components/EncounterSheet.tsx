@@ -2,6 +2,7 @@ import { useState } from 'react'
 import { getSpecies } from '../data/pokedex'
 import { deleteEncounter, displayName, findDupe, runMaxDex, saveEncounter } from '../db/repository'
 import type { Encounter, EncounterStatus, Run } from '../db/types'
+import { METHOD_ICON, METHOD_NAME } from '../lib/methods'
 import { playCatchSound } from '../lib/sound'
 import { useSettings, useT } from '../lib/settings'
 import { spriteStyleForRun } from '../lib/sprites'
@@ -18,10 +19,13 @@ interface Props {
   encounters: Encounter[]
   /** Species that can be found at this location, when the game's data knows. */
   options?: number[]
+  /** Species found here only with something the player doesn't have yet (a rod, Surf...). */
+  later?: { s: number; method: string }[]
   onClose: () => void
 }
 
-export default function EncounterSheet({ run, location, existing, encounters, options, onClose }: Props) {
+
+export default function EncounterSheet({ run, location, existing, encounters, options, later, onClose }: Props) {
   const t = useT()
   const { sound } = useSettings()
   const style = spriteStyleForRun(run)
@@ -33,6 +37,7 @@ export default function EncounterSheet({ run, location, existing, encounters, op
   const [level, setLevel] = useState(existing?.level?.toString() ?? '')
   const [shiny, setShiny] = useState(existing?.shiny ?? false)
   const [gender, setGender] = useState<'m' | 'f' | ''>(existing?.gender ?? '')
+  const [showLater, setShowLater] = useState(false)
 
   const caught = status !== 'missed'
   const dupe = speciesId && run.rules.dupes ? findDupe(encounters, speciesId, existing?.id) : undefined
@@ -85,11 +90,12 @@ export default function EncounterSheet({ run, location, existing, encounters, op
       }
     >
       <div className="space-y-4">
-        {options && options.length > 0 && (
+        {((options && options.length > 0) || !!later?.length) && (
           <div>
             <Label>{t('possibleEncounters')}</Label>
+            {!options?.length && <p className="text-sm text-text-dim">{t('nothingYetHere')}</p>}
             <div className="flex flex-wrap gap-1">
-              {options.map((id) => {
+              {(options ?? []).map((id) => {
                 const isDupe = run.rules.dupes && !!findDupe(encounters, id, existing?.id)
                 return (
                   <button
@@ -108,6 +114,33 @@ export default function EncounterSheet({ run, location, existing, encounters, op
                 )
               })}
             </div>
+            {!!later?.length && (
+              <div className="mt-2">
+                <button type="button" onClick={() => setShowLater((v) => !v)} className="text-start text-xs text-text-dim">
+                  🔒 {t('laterHere', { count: later.length })}{' '}
+                  <span dir="ltr">
+                    {[...new Set(later.map((l) => l.method))].map((m) => `${METHOD_ICON[m] ?? ''} ${METHOD_NAME[m] ?? m}`).join(' · ')}
+                  </span>
+                  <span className="ms-1 font-semibold text-primary">{showLater ? '▴' : '▾'}</span>
+                </button>
+                {showLater && (
+                  <div className="mt-1 flex flex-wrap gap-1">
+                    {later.map(({ s, method }) => (
+                      <button
+                        key={s}
+                        type="button"
+                        onClick={() => setSpeciesId(s)}
+                        title={METHOD_NAME[method] ?? method}
+                        className={`relative rounded-xl border p-0.5 opacity-50 transition ${s === speciesId ? 'border-primary bg-primary-bg opacity-100' : 'border-transparent bg-surface-hi'}`}
+                      >
+                        <Sprite id={s} style={style} size={40} />
+                        <span className="absolute -bottom-1 end-0 text-xs">{METHOD_ICON[method]}</span>
+                      </button>
+                    ))}
+                  </div>
+                )}
+              </div>
+            )}
           </div>
         )}
 

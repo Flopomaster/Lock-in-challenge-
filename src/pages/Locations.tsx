@@ -1,5 +1,6 @@
 import { useMemo, useState } from 'react'
 import EncounterSheet from '../components/EncounterSheet'
+import { METHOD_NAME } from '../lib/methods'
 import Sheet from '../components/Sheet'
 import Sprite from '../components/Sprite'
 import { IconPlus, IconSearch } from '../components/icons'
@@ -64,14 +65,28 @@ export default function Locations() {
       <ul className="space-y-2">
         {locations.map((loc) => {
           const enc = byLocation.get(loc)
+          const sp = enc ? undefined : placeSpecies(run, data, loc)
+          const notYet = sp && !sp.now.length && sp.later.length ? [...new Set(sp.later.map((l) => METHOD_NAME[l.method] ?? l.method))] : undefined
           return (
             <li key={loc}>
-              <button type="button" onClick={() => setOpen(loc)} className="card flex w-full items-center gap-3 px-3 py-2 text-start transition active:scale-[0.99]">
+              <button
+                type="button"
+                onClick={() => setOpen(loc)}
+                className={`card flex w-full items-center gap-3 px-3 py-2 text-start transition active:scale-[0.99] ${notYet ? 'opacity-55' : ''}`}
+              >
                 <div className="min-w-0 flex-1">
                   <div className="truncate font-semibold" dir="ltr" style={{ textAlign: 'start' }}>
                     {loc}
                   </div>
-                  {enc ? <EncounterLine enc={enc} /> : <div className="text-sm text-text-dim">{t('noEncounter')}</div>}
+                  {enc ? (
+                    <EncounterLine enc={enc} />
+                  ) : notYet ? (
+                    <div className="text-sm text-text-dim">
+                      🔒 {t('needsLater')} <span dir="ltr">{notYet.join(' · ')}</span>
+                    </div>
+                  ) : (
+                    <div className="text-sm text-text-dim">{t('noEncounter')}</div>
+                  )}
                 </div>
                 {enc ? (
                   <Sprite id={enc.speciesId} style={style} size={48} shiny={enc.shiny} dead={enc.status === 'dead' || enc.status === 'missed'} />
@@ -116,7 +131,8 @@ export default function Locations() {
           location={open}
           existing={byLocation.get(open)}
           encounters={encounters}
-          options={placeSpecies(run, data, open)}
+          options={placeSpecies(run, data, open)?.now}
+          later={placeSpecies(run, data, open)?.later}
           onClose={() => setOpen(undefined)}
         />
       )}
