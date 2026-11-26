@@ -29,6 +29,13 @@ export function postgameReached(run: Run, data: GameData | null) {
 export const postgameHidden = (run: Run, data: GameData | null): data is GameData =>
   !run.customGame && !!data && !run.showPostgame && !postgameReached(run, data)
 
+/** The species to offer at a place (minus ones only found after the league while that's hidden). */
+export function placeSpecies(run: Run, data: GameData | null, place: string): number[] | undefined {
+  const loc = data?.locations.find((l) => l.n === place)
+  if (!loc?.pe || !postgameHidden(run, data)) return loc?.e
+  return loc.e.filter((s) => !loc.pe!.includes(s))
+}
+
 /** Post-game places hidden for now (nothing logged there yet). */
 export function lockedPostgame(run: Run, data: GameData | null, encounters: Encounter[]): Set<string> {
   if (!postgameHidden(run, data)) return new Set()

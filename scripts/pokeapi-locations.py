@@ -2,7 +2,7 @@
 """Lists a region's PokeAPI locations that have wild encounters in the given game versions.
 
 Used by build-games.py to fill places the route data is missing (e.g. post-game areas).
-Output: JSON [{"n": English name, "e": [species ids]}] on stdout.
+Output: JSON [{"n": English name, "e": [species ids], "rod": [species ids found only by fishing]}] on stdout.
 Usage: python3 scripts/pokeapi-locations.py <region-id> <version> [<version> ...]
 """
 import json
@@ -36,7 +36,7 @@ region, versions = sys.argv[1], set(sys.argv[2:])
 def location(entry):
     loc = get(f'location/{url_id(entry["url"])}')
     name = next((n['name'] for n in loc['names'] if n['language']['name'] == 'en'), loc['name'])
-    species = []
+    species, methods = [], {}
     for area in loc['areas']:
         for enc in get(f'location-area/{url_id(area["url"])}')['pokemon_encounters']:
             if any(v['version']['name'] in versions for v in enc['version_details']):
@@ -44,7 +44,10 @@ def location(entry):
                 sid = pid if pid < 10000 else url_id(get(f'pokemon/{pid}')['species']['url'])
                 if sid not in species:
                     species.append(sid)
-    return {'n': name, 'e': species, 'slug': loc['name']}
+                methods.setdefault(sid, set()).update(
+                    d['method']['name'] for v in enc['version_details'] if v['version']['name'] in versions for d in v['encounter_details'])
+    rod = [s for s in species if methods[s] and all(m.endswith('-rod') or m.endswith('-rod-spots') for m in methods[s])]
+    return {'n': name, 'e': species, 'slug': loc['name'], 'rod': rod}
 
 
 with ThreadPoolExecutor(16) as ex:

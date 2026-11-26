@@ -35,8 +35,8 @@ export interface Boss {
 }
 
 export interface GameData {
-  /** pg: only reachable after the league (post-game). */
-  locations: { n: string; e: number[]; pg?: 1 }[]
+  /** pg: only reachable after the league (post-game); pe: species there only found after it (e.g. by fishing in Black/White). */
+  locations: { n: string; e: number[]; pg?: 1; pe?: number[] }[]
   bosses: Boss[]
   /** The game's starter choices (species ids), used to read the player's starter type. */
   starters: number[]

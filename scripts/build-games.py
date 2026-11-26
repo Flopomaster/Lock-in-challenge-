@@ -256,6 +256,10 @@ def pokeapi_locations(region, versions):
     return json.load(open(cache))
 
 
+# Games whose only fishing rod is given after the league: Black/White's Super Rod (from Looker).
+ROD_AFTER_LEAGUE = {'black-white': (5, ['black', 'white'])}
+norm_place = lambda n: re.sub(r'[^a-z0-9]', '', n.lower())
+
 # Places added at the end of the list (anchor None) are post-game, except these, which the story itself goes through.
 STORY_PLACES = {'Royal Avenue', 'Aether Paradise', 'Sandy Cave', 'Ultra Megalopolis', 'Max Raid Dens'}
 
@@ -396,6 +400,12 @@ for game, (rfile, lfile) in GAMES.items():
         continue
     locations, route_bosses = parse_routes(rpath)
     supplement(game, locations)
+    if game in ROD_AFTER_LEAGUE:  # fishing-only Pokémon: post-game (the game's only rod comes after the league)
+        rod = {norm_place(f['n']): set(f['rod']) for f in pokeapi_locations(*ROD_AFTER_LEAGUE[game])}
+        for l in locations:
+            pe = [e for e in l['e'] if e in rod.get(norm_place(l['n']), ())]
+            if pe and not l.get('pg'):
+                l['pe'] = pe
     if sum(1 for l in locations if l.get('pg')) > len(locations) * 0.7:  # league listed up front (Insurgence): no split
         for l in locations + route_bosses:
             l.pop('pg', None)

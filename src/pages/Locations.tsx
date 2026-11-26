@@ -5,7 +5,7 @@ import Sprite from '../components/Sprite'
 import { IconPlus, IconSearch } from '../components/icons'
 import { Button, Segmented } from '../components/ui'
 import { getSpecies } from '../data/pokedex'
-import { displayName, lockedPostgame, postgameReached, runLocations, updateRun } from '../db/repository'
+import { displayName, lockedPostgame, placeSpecies, postgameReached, runLocations, updateRun } from '../db/repository'
 import type { Encounter, EncounterStatus } from '../db/types'
 import type { StringKey } from '../i18n/strings'
 import { useRun } from '../lib/runContext'
@@ -116,7 +116,7 @@ export default function Locations() {
           location={open}
           existing={byLocation.get(open)}
           encounters={encounters}
-          options={data?.locations.find((l) => l.n === open)?.e}
+          options={placeSpecies(run, data, open)}
           onClose={() => setOpen(undefined)}
         />
       )}
