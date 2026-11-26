@@ -44,6 +44,8 @@ export interface Run {
   /** The run's ace — its star Pokémon (an encounter id); can change during the run. */
   aceId?: number
   extraLocations: string[]
+  /** Post-game places shown before the champion is beaten (the player opened them early). */
+  showPostgame?: boolean
   /** Manual badge count, used only for games without boss data. */
   badges: number
   /** Boss ids (from the game's data) marked as beaten. */

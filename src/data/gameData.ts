@@ -27,13 +27,16 @@ export interface Boss {
   loc: string
   /** Index in `locations` the battle comes after. */
   after: number
+  /** Fought only after the league (post-game). */
+  pg?: 1
   spec?: string
   double?: boolean
   team: BossMon[]
 }
 
 export interface GameData {
-  locations: { n: string; e: number[] }[]
+  /** pg: only reachable after the league (post-game). */
+  locations: { n: string; e: number[]; pg?: 1 }[]
   bosses: Boss[]
   /** The game's starter choices (species ids), used to read the player's starter type. */
   starters: number[]

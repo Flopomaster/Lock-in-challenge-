@@ -27,7 +27,7 @@ export default function Dashboard() {
   const alive = encounters.filter((e) => e.status === 'party' || e.status === 'box').length
   const dead = encounters.filter((e) => e.status === 'dead')
   const recentDeaths = [...dead].sort((a, b) => (b.death?.at ?? 0) - (a.death?.at ?? 0)).slice(0, 3)
-  const totalLocations = runLocations(run, data).length
+  const totalLocations = runLocations(run, data, encounters).length
   const visited = new Set(encounters.map((e) => e.location)).size
   const maxBadges = runMaxBadges(run)
   const activeRules = RULES.filter((r) => run.rules[r.key])

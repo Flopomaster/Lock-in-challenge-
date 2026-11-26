@@ -1,4 +1,5 @@
 import BossCard from '../components/BossCard'
+import { postgameHidden } from '../db/repository'
 import { isListedBoss, starterType } from '../lib/bosses'
 import { useRun } from '../lib/runContext'
 import { useT } from '../lib/settings'
@@ -10,7 +11,8 @@ export default function Bosses() {
   const style = spriteStyleForRun(run)
   const starter = starterType(encounters, style.gen, data)
 
-  const bosses = (data?.bosses ?? []).filter(isListedBoss)
+  const hidePg = postgameHidden(run, data)
+  const bosses = (data?.bosses ?? []).filter((b) => isListedBoss(b) && !(hidePg && b.pg))
   const firstOpen = bosses.find((b) => !run.defeatedBosses?.includes(b.id))?.id
 
   return (

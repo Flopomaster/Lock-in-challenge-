@@ -5,7 +5,7 @@ import Sprite from '../components/Sprite'
 import { IconPlus, IconSearch } from '../components/icons'
 import { Button, Segmented } from '../components/ui'
 import { getSpecies } from '../data/pokedex'
-import { displayName, runLocations, updateRun } from '../db/repository'
+import { displayName, lockedPostgame, postgameReached, runLocations, updateRun } from '../db/repository'
 import type { Encounter, EncounterStatus } from '../db/types'
 import type { StringKey } from '../i18n/strings'
 import { useRun } from '../lib/runContext'
@@ -30,10 +30,11 @@ export default function Locations() {
   const [open, setOpen] = useState<string>()
   const [adding, setAdding] = useState(false)
 
+  const locked = lockedPostgame(run, data, encounters)
   const byLocation = useMemo(() => new Map(encounters.map((e) => [e.location, e])), [encounters])
   const locations = useMemo(() => {
     // Keep encounters whose location was removed from the list visible too.
-    const all = runLocations(run, data)
+    const all = runLocations(run, data, encounters)
     for (const e of encounters) if (!all.includes(e.location)) all.push(e.location)
     const q = query.trim().toLowerCase()
     return all.filter((l) => {
@@ -84,6 +85,25 @@ export default function Locations() {
           )
         })}
       </ul>
+
+      {locked.size > 0 && (
+        <div className="rounded-2xl border border-dashed border-border px-3 py-3 text-center text-sm text-text-dim">
+          🔒 {t('postgameLocked', { count: locked.size })}
+          <button
+            type="button"
+            onClick={() => confirm(t('postgameShowConfirm')) && updateRun(run.id!, { showPostgame: true })}
+            className="mt-1 block w-full text-xs font-semibold text-primary"
+          >
+            {t('postgameShow')}
+          </button>
+        </div>
+      )}
+
+      {run.showPostgame && !postgameReached(run, data) && (
+        <button type="button" onClick={() => updateRun(run.id!, { showPostgame: undefined })} className="block w-full text-center text-xs text-text-dim">
+          🔒 {t('postgameHide')}
+        </button>
+      )}
 
       <Button tone="soft" className="w-full" onClick={() => setAdding(true)}>
         <IconPlus size={18} />

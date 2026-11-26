@@ -4,14 +4,36 @@ import { getSpecies } from '../data/pokedex'
 import { db } from './db'
 import type { Death, Encounter, EncounterStatus, HallOfFameEntry, Run } from './types'
 
-export function runLocations(run: Run, data: GameData | null): string[] {
+/**
+ * The run's places in order. With `encounters`, post-game places stay hidden until the champion is beaten
+ * (or the player opens them), except ones already logged.
+ */
+export function runLocations(run: Run, data: GameData | null, encounters?: Encounter[]): string[] {
+  const hidden = encounters ? lockedPostgame(run, data, encounters) : new Set<string>()
   const base = run.customGame
     ? run.customGame.locations
     : data
-      ? data.locations.map((l) => l.n)
+      ? data.locations.map((l) => l.n).filter((n) => !hidden.has(n))
       : (getGame(run.gameId)?.locations ?? [])
   const all = [...base, ...run.extraLocations]
   return [...new Set(all)]
+}
+
+/** Whether the run has reached the post-game: the champion (the last league battle) is beaten, or the run is over. */
+export function postgameReached(run: Run, data: GameData | null) {
+  const champion = data?.bosses.filter((b) => b.type === 'elite-four').at(-1)
+  return run.status !== 'active' || !champion || !!run.defeatedBosses?.includes(champion.id)
+}
+
+/** Whether post-game places and bosses are hidden for now. */
+export const postgameHidden = (run: Run, data: GameData | null): data is GameData =>
+  !run.customGame && !!data && !run.showPostgame && !postgameReached(run, data)
+
+/** Post-game places hidden for now (nothing logged there yet). */
+export function lockedPostgame(run: Run, data: GameData | null, encounters: Encounter[]): Set<string> {
+  if (!postgameHidden(run, data)) return new Set()
+  const logged = new Set(encounters.map((e) => e.location))
+  return new Set(data.locations.filter((l) => l.pg && !logged.has(l.n)).map((l) => l.n))
 }
 
 export const runGameName = (run: Run) => run.customGame?.name ?? getGame(run.gameId)?.name ?? run.gameId

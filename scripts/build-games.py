@@ -256,6 +256,10 @@ def pokeapi_locations(region, versions):
     return json.load(open(cache))
 
 
+# Places added at the end of the list (anchor None) are post-game, except these, which the story itself goes through.
+STORY_PLACES = {'Royal Avenue', 'Aether Paradise', 'Sandy Cave', 'Ultra Megalopolis', 'Max Raid Dens'}
+
+
 def supplement(game, locations):
     cfg = SUPPLEMENTS.get(game)
     if not cfg:
@@ -268,6 +272,8 @@ def supplement(game, locations):
         idx = next((i for i, l in enumerate(locations) if l['n'] == anchor), None)
         if anchor and idx is None:
             print(f'  {game}: anchor "{anchor}" not found, "{entry["n"]}" goes at the end')
+        if idx is not None and locations[idx].get('pg') or idx is None and entry['n'] not in STORY_PLACES:
+            entry['pg'] = 1
         locations.insert(len(locations) if idx is None else idx + 1, entry)
         have.add(norm(entry['n']))
 
@@ -296,7 +302,7 @@ def supplement(game, locations):
     for name in cfg['postgame']:
         if name in by_name:
             idx += 1
-            locations.insert(idx, by_name.pop(name))
+            locations.insert(idx, {**by_name.pop(name), 'pg': 1})
     locations.extend(by_name.values())  # anything else, at the end
 
 
@@ -312,7 +318,11 @@ def move_lines(path, lines):
 
 def parse_routes(path):
     locations, bosses = [], []
-    for raw in move_lines(path, open(path, encoding='utf-8').read().splitlines()):
+    lines = move_lines(path, open(path, encoding='utf-8').read().splitlines())
+    # Everything listed after the last league battle (the champion) is post-game.
+    league = [i for i, l in enumerate(lines) if l.strip().startswith('--') and l.split('|')[2:3] and l.split('|')[2].strip() == 'elite-four']
+    champion_line = league[-1] if league else len(lines)
+    for i, raw in enumerate(lines):
         line = raw.strip()
         if not line or line.startswith('#'):
             continue
@@ -321,7 +331,7 @@ def parse_routes(path):
             if len(parts) < 3:
                 continue
             bosses.append({'id': parts[1].strip(), 'loc': TYPOS.get(parts[0].strip(), parts[0].strip()), 'type': (parts[2].strip() or 'mini-boss').replace('mini-bos', 'mini-boss').replace('mini-bosss', 'mini-boss'),
-                           'after': len(locations)})
+                           'after': len(locations), **({'pg': 1} if i > champion_line else {})})
             continue
         name, _, mons = line.partition('|')
         name = name.strip().lstrip('-').strip()  # stray "-Hau'oli City"-style prefixes
@@ -334,7 +344,7 @@ def parse_routes(path):
                     enc.append(r['s'])
         if name.strip() in {l['n'] for l in locations}:
             continue
-        locations.append({'n': name.strip(), 'e': enc})
+        locations.append({'n': name.strip(), 'e': enc, **({'pg': 1} if i > champion_line else {})})
     return locations, bosses
 
 
@@ -386,6 +396,9 @@ for game, (rfile, lfile) in GAMES.items():
         continue
     locations, route_bosses = parse_routes(rpath)
     supplement(game, locations)
+    if sum(1 for l in locations if l.get('pg')) > len(locations) * 0.7:  # league listed up front (Insurgence): no split
+        for l in locations + route_bosses:
+            l.pop('pg', None)
     starters = []
     if locations and locations[0]['n'] == 'Starter':
         starters = locations.pop(0)['e']
@@ -408,6 +421,8 @@ for game, (rfile, lfile) in GAMES.items():
         fixes = BOSS_FIXES.get(game, {})
         name, btype = fixes.get(f"{league['name']}@{b['loc']}") or fixes.get(league['name']) or (league['name'], None)
         boss = {'id': b['id'], 'name': name, 'type': btype or b['type'], 'loc': b['loc'], 'after': b['after'], 'team': league['team']}
+        if b.get('pg'):
+            boss['pg'] = 1
         if league['spec']:
             boss['spec'] = league['spec']
         if league.get('double'):
