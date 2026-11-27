@@ -1,10 +1,9 @@
 import { useState } from 'react'
-import { useParams } from 'react-router-dom'
-import BossCard from '../components/BossCard'
-import MoveChip from '../components/MoveChip'
-import Sprite from '../components/Sprite'
-import { Label, Toggle, TypeBadge, Warning } from '../components/ui'
-import type { BossMon } from '../data/gameData'
+import MoveChip from './MoveChip'
+import Sprite from './Sprite'
+import Sheet from './Sheet'
+import { Label, Toggle, TypeBadge, Warning } from './ui'
+import type { Boss, BossMon } from '../data/gameData'
 import { getMove, isDamaging, moveName } from '../data/moves'
 import { getSpecies, typesInGen } from '../data/pokedex'
 import { byOrder } from '../db/hooks'
@@ -19,22 +18,27 @@ import { multiplier } from '../lib/typeChart'
 
 const fmt = (x: number) => (x === 0 ? '×0' : x >= 1 ? `×${x}` : `×${x === 0.25 ? '¼' : '½'}`)
 
-export default function BattlePlan() {
+/** The battle plan for one boss, over the page it was opened from (closing returns right there). */
+export default function BattlePlanSheet({ boss, onClose }: { boss: Boss; onClose: () => void }) {
   const t = useT()
-  const { bossId } = useParams()
   const { run, encounters, data } = useRun()
   const style = spriteStyleForRun(run)
   const [withBox, setWithBox] = useState(false)
-  const boss = data?.bosses.find((b) => b.id === bossId)
-  if (!boss) return null
 
   const team = bossTeam(boss, starterType(encounters, style.gen, data))
   const ours = encounters.filter((e) => e.speciesId && (e.status === 'party' || (withBox && e.status === 'box'))).sort(byOrder)
   const movesLogged = ours.some((e) => e.moves?.length)
 
   return (
-    <div className="animate-rise-in space-y-4">
-      <BossCard boss={boss} run={run} starter={starterType(encounters, style.gen, data)} style={style} />
+    <Sheet
+      title={
+        <>
+          ⚔️ {t('battlePlan')} · {boss.name}
+        </>
+      }
+      onClose={onClose}
+    >
+    <div className="space-y-4">
       <Toggle checked={withBox} onChange={setWithBox} label={t('includeBox')} />
       {!movesLogged && ours.length > 0 && <p className="text-xs text-text-dim">💡 {t('movesUnknownHint')}</p>}
       {!ours.length ? (
@@ -43,6 +47,7 @@ export default function BattlePlan() {
         team.map((mon, i) => <Matchup key={i} mon={mon} ours={ours} style={style} aceId={run.aceId} />)
       )}
     </div>
+    </Sheet>
   )
 }
 

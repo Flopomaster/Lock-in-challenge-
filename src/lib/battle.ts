@@ -1,5 +1,5 @@
 import type { BossMon } from '../data/gameData'
-import { getMove, isDamaging } from '../data/moves'
+import { getMove, isDamaging, movePower } from '../data/moves'
 import { getSpecies, typesInGen } from '../data/pokedex'
 import type { Encounter } from '../db/types'
 import { bossMonTypes } from './bosses'
@@ -55,9 +55,10 @@ export function bestOffense(
     const scored = known.map((m) => {
       const x = multiplier(m.t, defenderTypes, gen, defenderAbility)
       const stab = attackerTypes.includes(m.t) ? 1.5 : 1
-      return { x, move: m.n, type: m.t, value: x * stab * (m.p ?? 60) }
+      return { x, move: m.n, type: m.t, value: x * stab * movePower(m) }
     })
-    const best = scored.sort((a, b) => b.value - a.value)[0]
+    // A super-effective hit first (that's what a Nuzlocke plan is about), then the hardest-hitting one.
+    const best = scored.sort((a, b) => Number(b.x > 1) - Number(a.x > 1) || b.value - a.value)[0]
     return { x: best.x, move: best.move, type: best.type }
   }
   const byType = attackerTypes.map((t) => ({ x: multiplier(t, defenderTypes, gen, defenderAbility), type: t })).sort((a, b) => b.x - a.x)

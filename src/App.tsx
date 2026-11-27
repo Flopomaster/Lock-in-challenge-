@@ -1,6 +1,5 @@
-import { Route, Routes } from 'react-router-dom'
+import { Navigate, Route, Routes } from 'react-router-dom'
 import Layout from './components/Layout'
-import BattlePlan from './pages/BattlePlan'
 import Bosses from './pages/Bosses'
 import Dashboard from './pages/Dashboard'
 import Graveyard from './pages/Graveyard'
@@ -27,7 +26,7 @@ export default function App() {
         <Route path="routes" element={<Locations />} />
         <Route path="team" element={<Team />} />
         <Route path="bosses" element={<Bosses />} />
-        <Route path="battle/:bossId" element={<BattlePlan />} />
+        <Route path="battle/:bossId" element={<Navigate to="/bosses" replace />} />
         <Route path="induct" element={<Induct />} />
         <Route path="journal" element={<Journal />} />
         <Route path="graveyard" element={<Graveyard />} />
