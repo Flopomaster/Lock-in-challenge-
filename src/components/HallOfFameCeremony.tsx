@@ -1,4 +1,4 @@
-import { useEffect, useState } from 'react'
+import { useEffect, useState, type ReactNode } from 'react'
 import { createPortal } from 'react-dom'
 import { getSpecies } from '../data/pokedex'
 import type { HallOfFameEntry } from '../db/types'
@@ -18,13 +18,23 @@ const SPARKS = Array.from({ length: 28 }, (_, i) => ({
 const INTRO_MS = 2600
 const PER_MON_MS = 2100
 
+interface Props {
+  entry: HallOfFameEntry
+  onClose: () => void
+  /** The post-game ceremony: the team that finished it, under a post-game title. */
+  postgame?: boolean
+  /** Replaces the closing button (e.g. the choice to play on into the post-game). */
+  actions?: ReactNode
+}
+
 /** The induction ceremony: title card, each champion in the spotlight, then the whole team together. */
-export default function HallOfFameCeremony({ entry, onClose }: { entry: HallOfFameEntry; onClose: () => void }) {
+export default function HallOfFameCeremony({ entry, onClose, postgame, actions }: Props) {
   const t = useT()
   const { sound, lang } = useSettings()
   const style = spriteStyleForGameId(entry.gameId)
   // The ace steps into the spotlight last, as the climax.
-  const team = [...entry.team.filter((m) => !m.ace), ...entry.team.filter((m) => m.ace)]
+  const members = postgame && entry.postgame ? entry.postgame.team : entry.team
+  const team = [...members.filter((m) => !m.ace), ...members.filter((m) => m.ace)]
   // step -1 = title card, 0..n-1 = each champion, n = finale
   const [step, setStep] = useState(-1)
   const finale = step >= team.length
@@ -59,8 +69,8 @@ export default function HallOfFameCeremony({ entry, onClose }: { entry: HallOfFa
       {step < 0 && (
         <div key="intro" className="hof-pop relative">
           <IconTrophy size={72} className="mx-auto text-[#ffcb05] hof-glow" />
-          <div className="hof-gold mt-4 text-5xl font-black tracking-[0.15em]">HALL OF FAME</div>
-          <div className="mt-3 text-lg text-white/70">{t('hallOfFame')}</div>
+          <div className="hof-gold mt-4 text-5xl font-black tracking-[0.15em]">{postgame ? '⭐ POST-GAME' : 'HALL OF FAME'}</div>
+          <div className="mt-3 text-lg text-white/70">{postgame ? t('pgCleared') : t('hallOfFame')}</div>
         </div>
       )}
 
@@ -105,7 +115,7 @@ export default function HallOfFameCeremony({ entry, onClose }: { entry: HallOfFa
             ))}
           </div>
           <div className="hof-gold hof-rise mt-5 text-3xl font-black" style={{ animationDelay: '0.6s' }}>
-            {t('hofWelcome')}
+            {postgame ? `⭐ ${t('pgCleared')}` : t('hofWelcome')}
           </div>
           <div className="hof-rise mt-1 text-sm text-white/70" style={{ animationDelay: '0.8s' }}>
             {t('hofSubtitle')}
@@ -136,14 +146,20 @@ export default function HallOfFameCeremony({ entry, onClose }: { entry: HallOfFa
               </div>
             </div>
           )}
-          <button
-            type="button"
-            onClick={onClose}
-            className="hof-rise mt-6 rounded-xl bg-[#ffcb05] px-8 py-3 font-bold text-[#2a2108] shadow-[0_0_24px_rgba(255,203,5,0.5)]"
-            style={{ animationDelay: '1.4s' }}
-          >
-            {t('hofContinue')}
-          </button>
+          {actions ? (
+            <div className="hof-rise mt-6 flex w-full flex-col gap-2" style={{ animationDelay: '1.4s' }}>
+              {actions}
+            </div>
+          ) : (
+            <button
+              type="button"
+              onClick={onClose}
+              className="hof-rise mt-6 rounded-xl bg-[#ffcb05] px-8 py-3 font-bold text-[#2a2108] shadow-[0_0_24px_rgba(255,203,5,0.5)]"
+              style={{ animationDelay: '1.4s' }}
+            >
+              {t('hofContinue')}
+            </button>
+          )}
         </div>
       )}
     </div>,

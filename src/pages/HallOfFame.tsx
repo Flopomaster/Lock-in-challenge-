@@ -16,7 +16,7 @@ export default function HallOfFame() {
   const t = useT()
   const { lang } = useSettings()
   const entries = useLiveQuery(() => db.hallOfFame.orderBy('enteredAt').reverse().toArray())
-  const [replay, setReplay] = useState<HallOfFameEntry>()
+  const [replay, setReplay] = useState<{ entry: HallOfFameEntry; postgame?: boolean }>()
   useEffect(() => {
     if (entries) void backfillHallOfFameAces(entries)
   }, [entries])
@@ -33,16 +33,16 @@ export default function HallOfFame() {
       ) : (
         <div className="space-y-4">
           {entries.map((entry, i) => (
-            <Plaque key={entry.id} entry={entry} number={entries.length - i} lang={lang} onReplay={() => setReplay(entry)} />
+            <Plaque key={entry.id} entry={entry} number={entries.length - i} lang={lang} onReplay={(postgame) => setReplay({ entry, postgame })} />
           ))}
         </div>
       )}
-      {replay && <HallOfFameCeremony entry={replay} onClose={() => setReplay(undefined)} />}
+      {replay && <HallOfFameCeremony entry={replay.entry} postgame={replay.postgame} onClose={() => setReplay(undefined)} />}
     </PageShell>
   )
 }
 
-function Plaque({ entry, number, lang, onReplay }: { entry: HallOfFameEntry; number: number; lang: string; onReplay: () => void }) {
+function Plaque({ entry, number, lang, onReplay }: { entry: HallOfFameEntry; number: number; lang: string; onReplay: (postgame?: boolean) => void }) {
   const t = useT()
   const style = spriteStyleForGameId(entry.gameId)
   const days = Math.max(1, Math.round((entry.enteredAt - entry.startedAt) / 86_400_000))
@@ -94,8 +94,29 @@ function Plaque({ entry, number, lang, onReplay }: { entry: HallOfFameEntry; num
           </div>
         </div>
       )}
+      {entry.postgame && (
+        <button
+          type="button"
+          onClick={() => onReplay(true)}
+          className="flex w-full items-center gap-2 border-t border-[#d4a106]/40 bg-[linear-gradient(90deg,rgba(255,203,5,0.16),rgba(255,203,5,0.04))] px-4 py-2 text-start"
+        >
+          <span className="text-lg">⭐</span>
+          <div className="min-w-0 flex-1">
+            <div className="text-sm font-black text-[#b8860b]">{t('pgCleared')}</div>
+            <div className="text-[11px] text-text-dim">
+              {new Date(entry.postgame.at).toLocaleDateString(lang)}
+              {entry.postgame.deaths > 0 && ` · 🪦 ${entry.postgame.deaths}`}
+            </div>
+          </div>
+          <div className="flex">
+            {entry.postgame.team.map((m, i) => (
+              <Sprite key={i} id={m.speciesId} style={style} size={30} shiny={m.shiny} />
+            ))}
+          </div>
+        </button>
+      )}
       <div className="flex border-t border-border text-sm">
-        <button type="button" onClick={onReplay} className="flex-1 py-2.5 font-semibold text-[#b8860b]">
+        <button type="button" onClick={() => onReplay()} className="flex-1 py-2.5 font-semibold text-[#b8860b]">
           ✨ {t('hofReplay')}
         </button>
         <button

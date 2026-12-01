@@ -17,7 +17,7 @@ type Entry =
   | { kind: 'evolve' | 'trade'; at: number; e?: Encounter; from: number; to: number }
   | { kind: 'boss'; at: number; name: string; gym: boolean }
   | { kind: 'ace'; at: number; e: Encounter }
-  | { kind: 'won' | 'lost' | 'hof'; at: number }
+  | { kind: 'won' | 'leagueWon' | 'lost' | 'hof' | 'pgStart' | 'pgWon' | 'pgLost'; at: number }
 
 /** The run as a story: start, catches, losses, evolutions, boss wins and the ending, in order. */
 export default function Journal() {
@@ -52,8 +52,11 @@ export default function Journal() {
     const crowned = j.kind === 'ace' ? byId.get(j.encounterId) : undefined
     if (crowned) entries.push({ kind: 'ace', at: j.at, e: crowned })
   }
-  if (run.status !== 'active' && run.endedAt) entries.push({ kind: run.status === 'won' ? 'won' : 'lost', at: run.endedAt })
+  if (run.status !== 'active' && run.endedAt)
+    entries.push({ kind: run.status === 'lost' ? 'lost' : run.postgame ? 'leagueWon' : 'won', at: run.endedAt })
   if (extra.hof) entries.push({ kind: 'hof', at: extra.hof.enteredAt + 1 })
+  if (run.postgame) entries.push({ kind: 'pgStart', at: Math.max(run.postgame.startedAt, (extra.hof?.enteredAt ?? 0) + 2) })
+  if (run.postgame?.endedAt) entries.push({ kind: run.postgame.result === 'won' ? 'pgWon' : 'pgLost', at: run.postgame.endedAt })
   entries.sort((a, b) => a.at - b.at)
 
   // From the start to the latest moment in the story (or the end of the run).
@@ -126,7 +129,7 @@ function Row({ entry, style }: { entry: Entry; style: ReturnType<typeof spriteSt
   const time = new Date(entry.at).toLocaleTimeString([], { hour: '2-digit', minute: '2-digit' })
   const tone: Record<Entry['kind'], string> = {
     start: 'bg-primary-bg', catch: 'bg-surface', miss: 'bg-surface-hi/60 text-text-dim', death: 'bg-danger-bg',
-    evolve: 'bg-surface', trade: 'bg-surface', boss: 'bg-warn-bg', ace: 'ace-card bg-surface', won: 'bg-good-bg', lost: 'bg-danger-bg', hof: 'hof-plaque',
+    pgStart: 'bg-surface', pgWon: 'hof-plaque', pgLost: 'bg-surface-hi/60 text-text-dim', leagueWon: 'bg-good-bg', evolve: 'bg-surface', trade: 'bg-surface', boss: 'bg-warn-bg', ace: 'ace-card bg-surface', won: 'bg-good-bg', lost: 'bg-danger-bg', hof: 'hof-plaque',
   }
   const sprite =
     entry.kind === 'catch' || entry.kind === 'miss' || entry.kind === 'death'
@@ -148,7 +151,7 @@ function Row({ entry, style }: { entry: Entry; style: ReturnType<typeof spriteSt
   return entry.kind === 'hof' ? <Link to="/hall-of-fame" className={cls}>{inner}</Link> : <div className={cls}>{inner}</div>
 }
 
-const ICON: Partial<Record<Entry['kind'], string>> = { start: '🏁', boss: '🏅', won: '🏆', lost: '💀', hof: '✨' }
+const ICON: Partial<Record<Entry['kind'], string>> = { start: '🏁', boss: '🏅', won: '🏆', leagueWon: '🏆', lost: '💀', hof: '✨', pgStart: '🌅', pgWon: '⭐', pgLost: '🥀' }
 
 const speciesName = (id?: number) => getSpecies(id)?.name ?? '?'
 
@@ -218,10 +221,18 @@ function rich(entry: Entry, t: TFunction) {
       )
     case 'won':
       return <b className="text-good">{t('journalWon')}</b>
+    case 'leagueWon':
+      return <b className="text-good">{t('journalLeagueWon')}</b>
     case 'lost':
       return <b className="text-danger">{t('journalLost')}</b>
     case 'hof':
       return <b className="hof-gold">{t('journalHof')}</b>
+    case 'pgStart':
+      return <b>{t('journalPgStart')}</b>
+    case 'pgWon':
+      return <b className="hof-gold">⭐ {t('pgCleared')}</b>
+    case 'pgLost':
+      return <b>{t('pgNotCleared')}</b>
   }
 }
 
@@ -246,9 +257,17 @@ function plainText(entry: Entry, t: TFunction): string {
       return `👑 ${displayName(entry.e)} ${t('journalAce')}`
     case 'won':
       return `🏆 ${t('journalWon')}`
+    case 'leagueWon':
+      return `🏆 ${t('journalLeagueWon')}`
     case 'lost':
       return `💀 ${t('journalLost')}`
     case 'hof':
       return `✨ ${t('journalHof')}`
+    case 'pgStart':
+      return `🌅 ${t('journalPgStart')}`
+    case 'pgWon':
+      return `⭐ ${t('pgCleared')}`
+    case 'pgLost':
+      return `🥀 ${t('pgNotCleared')}`
   }
 }

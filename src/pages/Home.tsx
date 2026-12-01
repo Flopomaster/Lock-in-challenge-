@@ -7,7 +7,7 @@ import { useGameData } from '../data/gameData'
 import { getSpecies } from '../data/pokedex'
 import { db } from '../db/db'
 import { aceFirst } from '../db/hooks'
-import { runGameName, runMaxBadges } from '../db/repository'
+import { inPostgame, isPlaying, runGameName, runMaxBadges } from '../db/repository'
 import type { Encounter, Run } from '../db/types'
 import { bossTeam, isDefeated, levelCap, nextBoss, starterType } from '../lib/bosses'
 import { VARIANT_LABELS } from '../lib/rules'
@@ -32,7 +32,7 @@ export default function Home() {
 
   if (!data) return null
   const { runs, encounters, champions } = data
-  const active = runs.filter((r) => r.status === 'active')
+  const active = runs.filter(isPlaying)
   const hero = active.find((r) => r.id === currentRunId) ?? active[0]
   const others = active.filter((r) => r !== hero)
   const ofRun = (r: Run) => encounters.filter((e) => e.runId === r.id)
@@ -176,6 +176,7 @@ function HeroRun({ run, encounters, onOpen }: { run: Run; encounters: Encounter[
         </div>
         <div className="text-sm text-white/80">
           {runGameName(run)} · {t(VARIANT_LABELS[run.variant])}
+          {inPostgame(run) && <span className="ms-1.5 rounded-md bg-white/20 px-1.5 text-xs font-bold">⭐ {t('pgBadge')}</span>}
         </div>
       </div>
 

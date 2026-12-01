@@ -19,6 +19,15 @@ export function runLocations(run: Run, data: GameData | null, encounters?: Encou
   return [...new Set(all)]
 }
 
+/** In the post-game: the league is won and the player plays on. */
+export const inPostgame = (run: Run) => run.status === 'won' && !!run.postgame && !run.postgame.endedAt
+
+/** Still being played: the main game, or the post-game after the win. */
+export const isPlaying = (run: Run) => run.status === 'active' || inPostgame(run)
+
+/** The game has places or battles after the league (so there's a post-game to play on into). */
+export const hasPostgame = (data: GameData | null) => !!data && (data.locations.some((l) => l.pg) || data.bosses.some((b) => b.pg))
+
 /** Whether the run has reached the post-game: the champion (the last league battle) is beaten, or the run is over. */
 export function postgameReached(run: Run, data: GameData | null) {
   const champion = data?.bosses.filter((b) => b.type === 'elite-four').at(-1)

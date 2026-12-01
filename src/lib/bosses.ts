@@ -43,8 +43,9 @@ export const levelCap = (boss: Boss, starter: string | undefined) => Math.max(0,
 
 export const isDefeated = (run: Run, boss: Boss) => !!run.defeatedBosses?.includes(boss.id)
 
+/** The next big battle; post-game ones only once the league is won. */
 export function nextBoss(run: Run, data: GameData | null): Boss | undefined {
-  return data?.bosses.find((b) => isMajorBoss(b) && !isDefeated(run, b))
+  return data?.bosses.find((b) => isMajorBoss(b) && !isDefeated(run, b) && (run.status !== 'active' || !b.pg))
 }
 
 export function gymCount(data: GameData | null): number {

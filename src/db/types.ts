@@ -46,6 +46,11 @@ export interface Run {
   extraLocations: string[]
   /** Post-game places shown before the champion is beaten (the player opened them early). */
   showPostgame?: boolean
+  /**
+   * The post-game, played on after the main win (status stays 'won'): an extra goal of its own.
+   * Ongoing while endedAt is unset; result says how it ended.
+   */
+  postgame?: { startedAt: number; endedAt?: number; result?: 'won' | 'lost' }
   /** Manual badge count, used only for games without boss data. */
   badges: number
   /** Boss ids (from the game's data) marked as beaten. */
@@ -105,6 +110,8 @@ export interface HallOfFameEntry {
   stats: { caught: number; deaths: number; badges: number }
   /** The fallen, remembered alongside the champions. */
   fallen: { speciesId?: number; nickname?: string }[]
+  /** The post-game, completed after the main win: the ribbon on the same plaque. */
+  postgame?: { at: number; team: HallOfFameEntry['team']; deaths: number }
 }
 
 /**

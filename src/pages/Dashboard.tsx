@@ -8,7 +8,8 @@ import Sprite from '../components/Sprite'
 import { IconBadge, IconPlus, IconSkull, IconTrophy } from '../components/icons'
 import { Label, Warning } from '../components/ui'
 import { aceFirst } from '../db/hooks'
-import { displayName, runLocations, runMaxBadges, toggleBossDefeated, updateRun } from '../db/repository'
+import { displayName, hasPostgame, inPostgame, runLocations, runMaxBadges, toggleBossDefeated, updateRun } from '../db/repository'
+import { failPostgame, startPostgame } from '../lib/hallOfFame'
 import type { Encounter } from '../db/types'
 import { uncovered } from '../lib/battle'
 import { bossMonName, bossTeam, isDefeated, levelCap, nextBoss, starterType } from '../lib/bosses'
@@ -43,10 +44,44 @@ export default function Dashboard() {
 
   return (
     <div className="animate-rise-in space-y-4">
-      {run.status !== 'active' && (
-        <div className={`card flex items-center gap-3 p-4 ${run.status === 'won' ? 'text-good' : 'text-danger'}`}>
-          {run.status === 'won' ? <IconTrophy size={28} /> : <IconSkull size={28} />}
-          <div className="text-lg font-bold">{run.status === 'won' ? t('statusWon') : t('statusLost')}</div>
+      {run.status === 'lost' && (
+        <div className="card flex items-center gap-3 p-4 text-danger">
+          <IconSkull size={28} />
+          <div className="text-lg font-bold">{t('statusLost')}</div>
+        </div>
+      )}
+      {run.status === 'won' && (
+        <div className="card overflow-hidden">
+          <div className="flex items-center gap-3 p-4 text-good">
+            <IconTrophy size={28} />
+            <div>
+              <div className="text-lg font-bold">{t('statusWon')}</div>
+              {run.postgame && (
+                <div className={`text-sm font-semibold ${run.postgame.result === 'lost' ? 'text-text-dim' : 'text-[#b8860b]'}`}>
+                  {inPostgame(run) ? `⭐ ${t('pgNow')}` : run.postgame.result === 'won' ? `⭐ ${t('pgCleared')}` : t('pgNotCleared')}
+                </div>
+              )}
+            </div>
+          </div>
+          {!run.postgame && hasPostgame(data) && (
+            <button type="button" onClick={() => startPostgame(run)} className="w-full border-t border-border py-2.5 text-sm font-semibold text-[#b8860b]">
+              ⭐ {t('pgContinue')}
+            </button>
+          )}
+          {inPostgame(run) && (
+            <div className="flex border-t border-border text-sm">
+              <Link to="/induct?postgame" className="flex-1 py-2.5 text-center font-semibold text-[#b8860b]">
+                ⭐ {t('pgDone')}
+              </Link>
+              <button
+                type="button"
+                onClick={() => confirm(t('pgFellConfirm')) && failPostgame(run)}
+                className="flex-1 border-s border-border py-2.5 text-danger"
+              >
+                {t('pgFell')}
+              </button>
+            </div>
+          )}
         </div>
       )}
 

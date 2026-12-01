@@ -18,6 +18,7 @@ export default function Stats() {
   const won = runs.filter((r) => r.status === 'won').length
   const lost = runs.filter((r) => r.status === 'lost').length
   const finished = won + lost
+  const postgames = runs.filter((r) => r.postgame?.result === 'won').length
 
   const killers = topCounts(dead.map((e) => e.death?.killer?.trim()).filter((k): k is string => !!k))
   const places = topCounts(dead.map((e) => (e.death?.location || e.location).trim()))
@@ -48,6 +49,14 @@ export default function Stats() {
             <Tile label={t('statDeaths')} value={dead.length} />
             <Tile label={t('statSurvival')} value={caught.length ? `${Math.round(((caught.length - dead.length) / caught.length) * 100)}%` : '—'} />
           </div>
+
+          {postgames > 0 && (
+            <div className="card flex items-center gap-3 px-4 py-3">
+              <span className="text-2xl">⭐</span>
+              <span className="flex-1 font-semibold">{t('statPostgames')}</span>
+              <span className="text-xl font-bold tabular-nums">{postgames}</span>
+            </div>
+          )}
 
           {killers.length > 0 && <BarList title={t('topKillers')} rows={killers} />}
           {places.length > 0 && <BarList title={t('deadliestPlaces')} rows={places} ltr />}

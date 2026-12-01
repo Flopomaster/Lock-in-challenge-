@@ -4,7 +4,8 @@ import PageShell from '../components/PageShell'
 import { IconPlus, IconSkull, IconTrophy } from '../components/icons'
 import { Button, Label } from '../components/ui'
 import { db } from '../db/db'
-import { deleteRun, runGameName, updateRun } from '../db/repository'
+import { deleteRun, inPostgame, isPlaying, runGameName, updateRun } from '../db/repository'
+import { failPostgame } from '../lib/hallOfFame'
 import type { Encounter, Run } from '../db/types'
 import { VARIANT_LABELS } from '../lib/rules'
 import { useSettings, useT } from '../lib/settings'
@@ -19,8 +20,8 @@ export default function Runs() {
   })
   if (!data) return null
 
-  const active = data.runs.filter((r) => r.status === 'active')
-  const finished = data.runs.filter((r) => r.status !== 'active')
+  const active = data.runs.filter(isPlaying)
+  const finished = data.runs.filter((r) => !isPlaying(r))
 
   const select = (id: number) => {
     update({ currentRunId: id })
@@ -106,7 +107,9 @@ function RunCard({ run, encounters, current, onSelect, onDelete, onWin }: RunCar
   const t = useT()
   const alive = encounters.filter((e) => e.status === 'party' || e.status === 'box').length
   const dead = encounters.filter((e) => e.status === 'dead').length
-  const setStatus = (status: Run['status']) => updateRun(run.id!, { status, endedAt: status === 'active' ? undefined : Date.now() })
+  const setStatus = (status: Run['status']) =>
+    updateRun(run.id!, { status, endedAt: status === 'active' ? undefined : Date.now(), ...(status === 'active' && { postgame: undefined }) })
+  const navigate = useNavigate()
 
   return (
     <div className={`card overflow-hidden ${current ? 'ring-2 ring-primary' : ''}`}>
@@ -126,11 +129,32 @@ function RunCard({ run, encounters, current, onSelect, onDelete, onWin }: RunCar
             {run.badges > 0 && <span className="text-text-dim">🏅 {run.badges}</span>}
           </div>
         </div>
-        {run.status === 'won' && <IconTrophy className="text-good" />}
+        {run.status === 'won' && (
+          <span className="flex items-center gap-1">
+            {run.postgame?.result === 'won' && <span title={t('pgCleared')}>⭐</span>}
+            <IconTrophy className="text-good" />
+          </span>
+        )}
         {run.status === 'lost' && <IconSkull className="text-danger" />}
       </button>
       <div className="flex border-t border-border text-sm">
-        {run.status === 'active' ? (
+        {inPostgame(run) ? (
+          <>
+            <button
+              type="button"
+              className="flex-1 py-2 font-semibold text-[#b8860b]"
+              onClick={() => {
+                onSelect()
+                navigate('/induct?postgame')
+              }}
+            >
+              ⭐ {t('pgDone')}
+            </button>
+            <button type="button" className="flex-1 border-s border-border py-2 text-danger" onClick={() => confirm(t('pgFellConfirm')) && failPostgame(run)}>
+              {t('pgFell')}
+            </button>
+          </>
+        ) : run.status === 'active' ? (
           <>
             <button type="button" className="flex-1 py-2 text-good" onClick={onWin}>
               {t('markWon')}
