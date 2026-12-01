@@ -1,6 +1,7 @@
 import { useLiveQuery } from 'dexie-react-hooks'
 import { useEffect, useState } from 'react'
 import HallOfFameCeremony from '../components/HallOfFameCeremony'
+import HofTeamEditor from '../components/HofTeamEditor'
 import PageShell from '../components/PageShell'
 import Sprite from '../components/Sprite'
 import { IconTrophy } from '../components/icons'
@@ -46,6 +47,7 @@ function Plaque({ entry, number, lang, onReplay }: { entry: HallOfFameEntry; num
   const t = useT()
   const style = spriteStyleForGameId(entry.gameId)
   const days = Math.max(1, Math.round((entry.enteredAt - entry.startedAt) / 86_400_000))
+  const [editing, setEditing] = useState(false)
   return (
     <article className="hof-plaque animate-rise-in overflow-hidden rounded-2xl shadow-[0_6px_24px_rgba(184,134,11,0.18)]">
       <div className="bg-[linear-gradient(135deg,#2a2108,#120d02)] px-4 py-3 text-white">
@@ -119,6 +121,11 @@ function Plaque({ entry, number, lang, onReplay }: { entry: HallOfFameEntry; num
         <button type="button" onClick={() => onReplay()} className="flex-1 py-2.5 font-semibold text-[#b8860b]">
           ✨ {t('hofReplay')}
         </button>
+        {entry.runId && (
+          <button type="button" onClick={() => setEditing(true)} className="border-s border-border px-4 py-2.5 text-text-dim">
+            ✏️ {t('hofEditTeam')}
+          </button>
+        )}
         <button
           type="button"
           onClick={() => confirm(t('hofDeleteConfirm')) && db.hallOfFame.delete(entry.id!)}
@@ -127,6 +134,7 @@ function Plaque({ entry, number, lang, onReplay }: { entry: HallOfFameEntry; num
           {t('delete')}
         </button>
       </div>
+      {editing && <HofTeamEditor entry={entry} onClose={() => setEditing(false)} />}
     </article>
   )
 }
