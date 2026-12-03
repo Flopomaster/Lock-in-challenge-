@@ -29,7 +29,8 @@ quick "next route" encounter, level-cap bar per Pokémon, persistent storage + b
 Route/boss data comes from nuzlocke.data via `scripts/build-games.py`, which also fills missing places
 from PokeAPI (`SUPPLEMENTS`, hand-checked per game) and fixes boss names/categories (`BOSS_FIXES`;
 villain climaxes become 'final' = story bosses). When a user reports a missing place or fight, fix it there.
-The owner wants to see things by game stage: places/bosses after the champion get `pg` (hidden until the
+The win is the point the community counts as beating the game (the Champion; BW: Ghetsis, via `END_BOSS` →
+boss `end`, read with `endBoss()`); what comes after is a post-game bonus. The owner wants to see things by game stage: places/bosses after that battle get `pg` (hidden until the
 champion is beaten), and for main games the build fills each place's regular encounters from PokeAPI
 (`scripts/pokeapi-locations.py`, cached in node_modules/.cache) and gates species needing a rod/Surf/etc. by
 gym badges (`METHOD_GATES` — where each item is given per game). ROM hacks have no method data.

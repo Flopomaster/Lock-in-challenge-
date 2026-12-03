@@ -374,11 +374,18 @@ def move_lines(path, lines):
     return lines
 
 
+# The battle the community counts as beating the game, where it isn't the last league battle (route file -> boss id).
+# BW: the credits roll after Ghetsis; the league rematch and Alder come in the post-game.
+END_BOSS = {'bl': 'gh', 'blaze': 'gh'}
+
+
 def parse_routes(path):
     locations, bosses = [], []
     lines = move_lines(path, open(path, encoding='utf-8').read().splitlines())
-    # Everything listed after the last league battle (the champion) is post-game.
-    league = [i for i, l in enumerate(lines) if l.strip().startswith('--') and l.split('|')[2:3] and l.split('|')[2].strip() == 'elite-four']
+    # Everything listed after the battle that ends the game (the champion, unless END_BOSS says otherwise) is post-game.
+    end_id = END_BOSS.get(os.path.splitext(os.path.basename(path))[0])
+    league = [i for i, l in enumerate(lines) if l.strip().startswith('--') and l.split('|')[2:3] and
+              (l.split('|')[1].strip() == end_id if end_id else l.split('|')[2].strip() == 'elite-four')]
     champion_line = league[-1] if league else len(lines)
     for i, raw in enumerate(lines):
         line = raw.strip()
@@ -389,7 +396,7 @@ def parse_routes(path):
             if len(parts) < 3:
                 continue
             bosses.append({'id': parts[1].strip(), 'loc': TYPOS.get(parts[0].strip(), parts[0].strip()), 'type': (parts[2].strip() or 'mini-boss').replace('mini-bos', 'mini-boss').replace('mini-bosss', 'mini-boss'),
-                           'after': len(locations), **({'pg': 1} if i > champion_line else {})})
+                           'after': len(locations), **({'pg': 1} if i > champion_line else {}), **({'end': 1} if end_id and i == champion_line else {})})
             continue
         name, _, mons = line.partition('|')
         name = name.strip().lstrip('-').strip()  # stray "-Hau'oli City"-style prefixes
@@ -483,6 +490,8 @@ for game, (rfile, lfile) in GAMES.items():
         boss = {'id': b['id'], 'name': name, 'type': btype or b['type'], 'loc': b['loc'], 'after': b['after'], 'team': league['team']}
         if b.get('pg'):
             boss['pg'] = 1
+        if b.get('end'):
+            boss['end'] = 1
         if league['spec']:
             boss['spec'] = league['spec']
         if league.get('double'):

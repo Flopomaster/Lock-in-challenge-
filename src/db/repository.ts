@@ -1,4 +1,4 @@
-import type { Boss, GameData } from '../data/gameData'
+import { endBoss, type Boss, type GameData } from '../data/gameData'
 import { GEN_MAX_DEX, getGame } from '../data/games'
 import { getSpecies } from '../data/pokedex'
 import { db } from './db'
@@ -28,9 +28,9 @@ export const isPlaying = (run: Run) => run.status === 'active' || inPostgame(run
 /** The game has places or battles after the league (so there's a post-game to play on into). */
 export const hasPostgame = (data: GameData | null) => !!data && (data.locations.some((l) => l.pg) || data.bosses.some((b) => b.pg))
 
-/** Whether the run has reached the post-game: the champion (the last league battle) is beaten, or the run is over. */
+/** Whether the run has reached the post-game: the battle that beats the game (usually the Champion) is won, or the run is over. */
 export function postgameReached(run: Run, data: GameData | null) {
-  const champion = data?.bosses.filter((b) => b.type === 'elite-four').at(-1)
+  const champion = endBoss(data)
   return run.status !== 'active' || !champion || !!run.defeatedBosses?.includes(champion.id)
 }
 

@@ -29,6 +29,8 @@ export interface Boss {
   after: number
   /** Fought only after the league (post-game). */
   pg?: 1
+  /** The battle that beats the game, when it isn't the last league battle (BW: Ghetsis). */
+  end?: 1
   spec?: string
   double?: boolean
   team: BossMon[]
@@ -76,3 +78,7 @@ export function useGameData(gameId: string | undefined): GameData | null | undef
   if (cache.has(gameId)) return cache.get(gameId)
   return state.id === gameId ? state.data : undefined
 }
+
+/** The battle that beats the game (what the community counts as the win): the Champion, unless the game says otherwise. */
+export const endBoss = (data: GameData | null | undefined): Boss | undefined =>
+  data?.bosses.find((b) => b.end) ?? data?.bosses.filter((b) => b.type === 'elite-four').at(-1)

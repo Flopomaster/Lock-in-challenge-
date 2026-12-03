@@ -1,6 +1,6 @@
 import { useLiveQuery } from 'dexie-react-hooks'
 import { useState } from 'react'
-import { useGameData } from '../data/gameData'
+import { endBoss, useGameData } from '../data/gameData'
 import { getSpecies } from '../data/pokedex'
 import { db } from '../db/db'
 import { displayName } from '../db/repository'
@@ -31,7 +31,7 @@ export default function HofTeamEditor({ entry, onClose }: { entry: HallOfFameEnt
 
   if (!loaded || data === undefined) return null
   const { run, encounters, bossEvents } = loaded
-  const champion = data?.bosses.filter((b) => b.type === 'elite-four').at(-1)
+  const champion = endBoss(data)
   const championAt = champion ? bossEvents.find((j) => j.bossId === champion.id)?.at : undefined
   const cutoff = backdate ? championAt : undefined
 
